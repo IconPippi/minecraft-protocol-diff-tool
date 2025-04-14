@@ -119,31 +119,44 @@ select:disabled {
 }
 
 /* --- Field Table Styling --- */
+.field-table-container { /* Keep container for potential future use, but remove highlight styling */
+    margin-top: 15px;
+    border-radius: 3px;
+    padding: 0;
+    border: 1px solid transparent;
+}
+
 .field-table {
     border-collapse: collapse;
     width: 100%;
-    margin-top: 15px; /* Spacing after ID paragraph */
-    border: 1px solid #e0e0e0; /* Lighter border for inner table */
-    border-radius: 3px; /* Slightly rounded table */
-    overflow: hidden; /* Ensure borders contain rounded corners */
+    border: 1px solid #e0e0e0; /* Restore outer border */
+    border-radius: 3px;
+    overflow: hidden;
 }
 
 .field-table th, .field-table td {
-    border: 1px solid #e0e0e0;
-    padding: 8px 12px; /* More padding */
-    text-align: left;
-    vertical-align: top;
-    font-size: 0.95em;
+     border: none;
+     border-bottom: 1px solid #eee; /* Light line between rows */
+     padding: 8px 12px;
+     text-align: left;
+     vertical-align: top;
+     font-size: 0.95em;
+     transition: background-color 0.3s ease; /* Add transition for smooth highlight */
+}
+.field-table tr:last-child td {
+    border-bottom: none; /* No line after last row */
 }
 
+
 .field-table th {
-    background-color: #f8f8f8; /* Lighter header background */
+    background-color: #f8f8f8;
     font-weight: bold;
     color: #555;
+     border-bottom: 1px solid #ddd !important; /* Ensure header bottom border is distinct */
 }
 
 .field-table td:first-child { /* Field Name column */
-   width: 35%; /* Adjust width as needed */
+   width: 35%;
    font-family: monospace;
    color: #005cc5; /* Make names stand out slightly */
 }
@@ -155,17 +168,61 @@ select:disabled {
 
 /* --- Diff Highlighting --- */
 .diff-highlight-group {
-     border-color: #f0ad4e; /* Highlight border of the whole group */
-     background-color: #fffaf0; /* Very light yellow for the group background */
+     border-color: #f0ad4e !important; /* Highlight border of the whole group, use important to override base */
+     /* background-color: #fffaf0; <- Optional: remove if too much yellow */
 }
 
-.diff-highlight { /* Inline highlight for ID etc. */
-    background-color: #fff3cd; /* Slightly stronger yellow */
-    font-weight: bold;
-    padding: 1px 4px; /* Add slight padding */
+/* Base highlight for inline elements (like Packet ID span) */
+.diff-highlight-inline {
+    background-color: #fff3cd; /* Yellow background */
     border-radius: 3px;
-    border: 1px dashed #ffeeba; /* Subtle dashed border */
-    color: #856404; /* Darker text for contrast */
+    border: 1px solid #ffeeba;
+    padding: 1px 4px; /* Padding for inline span */
+    color: #856404; /* Specific color for inline span */
+    display: inline-block;
+}
+
+/* Highlight for CHANGED table rows */
+.field-table tr.field-diff-changed {
+    background-color: #fff8dc; /* Lighter yellow for changed rows */
+    font-weight: bold; /* Make text bold in changed rows */
+}
+
+/* Highlight for ADDED table rows */
+.field-table tr.field-diff-added {
+    background-color: #d4edda; /* Light green for added rows */
+    color: #155724;
+}
+
+/* Styling for REMOVED table rows */
+.field-table tr.field-diff-removed {
+    background-color: #f8d7da; /* Light red for removed rows */
+    color: #721c24;
+    text-decoration: line-through; /* Strike through removed items */
+}
+
+
+/* Highlight for the error div if its presence/content changed */
+div.packet-error.diff-highlight {
+     background-color: #fcf8e3; /* Use a highlight color that fits with errors */
+     border-color: #faebcc;
+     color: #8a6d3b;
+}
+
+
+/* --- Error Styling within Groups (Base Style) --- */
+.packet-error {
+    color: #a94442;
+    background-color: #f2dede;
+    border: 1px solid #ebccd1;
+    padding: 10px 15px;
+    margin-top: 15px;
+    border-radius: 4px;
+    font-size: 0.9em;
+    transition: border-color 0.3s ease, background-color 0.3s ease, color 0.3s ease; /* Smooth transition */
+}
+.packet-error strong {
+    margin-right: 5px;
 }
 
 /* Hide old table structure if not used (uncomment if needed) */
@@ -188,20 +245,4 @@ pre {
     overflow-y: auto;  /* Add scrollbar */
     border-radius: 3px;
     font-size: 0.9em;
-}
-
-
-/* --- Error Styling within Groups --- */
-.packet-error {
-    color: #a94442;
-    background-color: #f2dede;
-    border: 1px solid #ebccd1;
-    padding: 10px 15px;
-    margin-top: 15px;
-    border-radius: 4px;
-    font-size: 0.9em;
-}
-
-.packet-error strong {
-    margin-right: 5px;
 }

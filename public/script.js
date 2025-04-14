@@ -153,115 +153,135 @@ function renderResults(data) {
     setStatus(data.message || ''); // Display any top-level message
 
     if (!data.results || data.results.length === 0) {
-        if(!data.message) setStatus('No comparison data found for this packet in the selected range.');
+        if (!data.message) setStatus('No comparison data found for this packet in the selected range.');
         return;
     }
 
     data.results.forEach(group => {
         const groupDiv = document.createElement('div');
         groupDiv.className = 'result-group';
+        // Keep group border highlight if anything changed
         if (group.diff?.structureChanged || group.diff?.idChanged || group.diff?.errorChanged) {
-             groupDiv.classList.add('diff-highlight-group'); // Highlight the whole group if anything changed
+            groupDiv.classList.add('diff-highlight-group');
         }
-
 
         const header = document.createElement('h3');
+        // Format header text (keep existing logic)
         let versionText = `Versions: ${group.startVersion}`;
-        if (group.startVersion !== group.endVersion) {
-            versionText += ` - ${group.endVersion}`;
-        }
-
-        // Add protocol versions if available and valid numbers
-        const startPV = group.startProtocolVersion;
-        const endPV = group.endProtocolVersion;
-
+        if (group.startVersion !== group.endVersion) { versionText += ` - ${group.endVersion}`; }
+        const startPV = group.startProtocolVersion; const endPV = group.endProtocolVersion;
         if (typeof startPV === 'number' && typeof endPV === 'number') {
-             if (group.startVersion === group.endVersion || startPV === endPV) { // Single version or same protocol#
-                 versionText += ` (p${startPV})`;
-             } else { // Different start/end versions AND different protocol#
-                 versionText += ` (p${startPV} - p${endPV})`;
-             }
-        } else if (typeof startPV === 'number') { // Only start is known
-             versionText += ` (p${startPV})`;
-        } else if (typeof endPV === 'number') { // Only end is known (less likely)
-            versionText += ` (p${endPV})`;
-        }
-        // If neither is known, no protocol version is added.
-
+             if (group.startVersion === group.endVersion || startPV === endPV) { versionText += ` (p${startPV})`; }
+             else { versionText += ` (p${startPV} - p${endPV})`; }
+        } else if (typeof startPV === 'number') { versionText += ` (p${startPV})`; }
+        else if (typeof endPV === 'number') { versionText += ` (p${endPV})`; }
         header.textContent = versionText;
         groupDiv.appendChild(header);
 
-        // Display Packet ID clearly
+        // Display Packet ID (highlight only if changed)
         const idParagraph = document.createElement('p');
-        idParagraph.innerHTML = `<strong>Packet ID:</strong> <span class="${group.diff?.idChanged ? 'diff-highlight' : ''}">${group.id !== null ? group.id : '(Not Found)'}</span>`;
+        idParagraph.innerHTML = `<strong>Packet ID:</strong> <span class="${group.diff?.idChanged ? 'diff-highlight-inline' : ''}">${group.id !== null ? group.id : '(Not Found)'}</span>`; // Use specific class for inline
         groupDiv.appendChild(idParagraph);
 
-        // Create table for fields
+        // --- Structure Table ---
+        // REMOVE the field-table-container highlighting
+        // const fieldTableContainer = document.createElement('div');
+        // fieldTableContainer.className = 'field-table-container';
+        // if (group.diff?.structureChanged) { fieldTableContainer.classList.add('diff-highlight'); } // REMOVED
+
         const fieldTable = document.createElement('table');
-        fieldTable.className = 'field-table'; // New class for styling
+        fieldTable.className = 'field-table';
 
         const thead = fieldTable.createTHead();
         const headerRow = thead.insertRow();
-        const nameHeader = headerRow.insertCell();
-        nameHeader.outerHTML = '<th>Field Name</th>';
-        const typeHeader = headerRow.insertCell();
-        typeHeader.outerHTML = '<th>Field Type</th>';
-
+        headerRow.insertCell().outerHTML = '<th>Field Name</th>';
+        headerRow.insertCell().outerHTML = '<th>Field Type</th>';
         const tbody = fieldTable.createTBody();
 
-        // Populate field table based on structure
         let hasFields = false;
+        const fieldDiffs = group.diff?.fieldDiffs; // Get detailed field diffs
+
         if (group.structure === 'void') {
-             const row = tbody.insertRow();
-             const cell = row.insertCell();
-             cell.colSpan = 2;
-             cell.textContent = '(No Fields)';
-             hasFields = true; // Indicate we displayed something
+            const row = tbody.insertRow();
+            const cell = row.insertCell(); cell.colSpan = 2; cell.textContent = '(No Fields)';
+            hasFields = true;
         } else if (Array.isArray(group.structure) && group.structure[0] === 'container' && Array.isArray(group.structure[1])) {
             const fields = group.structure[1];
             if (fields.length === 0) {
-                 const row = tbody.insertRow();
-                 const cell = row.insertCell();
-                 cell.colSpan = 2;
-                 cell.textContent = '(Empty Container)';
-                  hasFields = true;
+                const row = tbody.insertRow();
+                const cell = row.insertCell(); cell.colSpan = 2; cell.textContent = '(Empty Container)';
+                hasFields = true;
             } else {
-                 fields.forEach(field => {
-                    const row = tbody.insertRow();
+                fields.forEach((field, index) => { // Add index for anonymous fields
+                    if (!field) return; // Skip if field definition is null/undefined
+
+                    const row = tbody.insertRow(); // Create the row for this field
                     const nameCell = row.insertCell();
                     const typeCell = row.insertCell();
 
-                    // Handle anonymous fields (field.anon === true)
-                    nameCell.textContent = field.anon ? '(Anonymous)' : (field.name || '(No Name)');
-                    typeCell.innerHTML = formatFieldType(field.type); // Use innerHTML for formatted type
+                    const isAnonymous = !!field.anon;
+                    const fieldName = isAnonymous ? `(Anonymous Index ${index})` : (field.name || '(No Name)'); // Use consistent identifier
+
+                    nameCell.textContent = fieldName;
+                    typeCell.innerHTML = formatFieldType(field.type);
+
+                    // *** Apply highlighting to the ROW based on fieldDiffs ***
+                    if (fieldDiffs) {
+                        if (fieldDiffs.changed?.includes(fieldName)) {
+                            row.classList.add('field-diff-changed'); // Highlight row if field type changed
+                        } else if (fieldDiffs.added?.includes(fieldName)) {
+                            row.classList.add('field-diff-added'); // Highlight row if field was added
+                        }
+                        // Optionally handle removed fields here if desired (e.g., add placeholder rows)
+                    }
 
                     hasFields = true;
                 });
+
+                // Optionally: Add rows for fields that were *removed* compared to the previous group
+                if (fieldDiffs?.removed?.length > 0) {
+                     fieldDiffs.removed.forEach(removedFieldName => {
+                         const row = tbody.insertRow();
+                         row.classList.add('field-diff-removed');
+                         row.insertCell().textContent = removedFieldName;
+                         row.insertCell().textContent = '(Removed)';
+                     });
+                     // Ensure table is considered to have fields even if only removed ones are shown
+                     if (!hasFields && fieldDiffs.removed.length > 0) hasFields = true;
+                }
+
+
             }
         } else if (group.structure !== null) {
-            // Handle cases where the structure isn't a container (e.g., direct type, mapper, switch)
-            // This simplified view might be sufficient for many non-container packets
+            // Handle non-container structures (highlight the single row if structure changed)
             const row = tbody.insertRow();
+            if (group.diff?.structureChanged) { // Highlight if the whole non-container structure changed
+                 row.classList.add('field-diff-changed');
+            }
             row.insertCell().textContent = '(Packet Body)';
             row.insertCell().innerHTML = formatFieldType(group.structure);
-             hasFields = true;
+            hasFields = true;
         }
 
-        // Only append the table if it has content or a placeholder message
-        if(hasFields) {
-             groupDiv.appendChild(fieldTable);
-        } else if (!group.error) { // Don't show "No structure" if there's already an error message
-             const noStructureP = document.createElement('p');
-             noStructureP.textContent = '(Structure definition not found or packet does not exist in this range)';
-             groupDiv.appendChild(noStructureP);
+        // Only append the table if it has content
+        if (hasFields) {
+            // Append table directly, not the container
+            groupDiv.appendChild(fieldTable);
+        } else if (!group.error) {
+            const noStructureP = document.createElement('p');
+            noStructureP.textContent = '(Structure definition not found or packet does not exist in this range)';
+            groupDiv.appendChild(noStructureP);
         }
 
 
-        // Error Row (if applicable)
+        // Error Row (highlight only if error changed)
         if (group.error) {
             const errorDiv = document.createElement('div');
-            errorDiv.className = 'packet-error'; // Apply error styling
-            errorDiv.innerHTML = `<strong>Note:</strong> ${group.error}`; // Use innerHTML in case error has formatting
+            errorDiv.className = 'packet-error';
+            if (group.diff?.errorChanged) {
+                errorDiv.classList.add('diff-highlight'); // Use general highlight for the error div
+            }
+            errorDiv.innerHTML = `<strong>Note:</strong> ${group.error}`;
             groupDiv.appendChild(errorDiv);
         }
 

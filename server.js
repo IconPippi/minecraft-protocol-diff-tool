@@ -83,6 +83,120 @@ function getSupportedVersions(start = "1.0.0", end = "99.99.99") { // Default to
     return finalVersions;
 }
 
+// Compares JSON-compatible values reasonably well.
+function deepCompare(val1, val2) {
+    // Strict equality check first
+    if (val1 === val2) return true;
+
+    // Check for null/undefined mismatches
+    if (val1 == null || val2 == null) return false;
+
+    // If types are different, they aren't equal
+    if (typeof val1 !== typeof val2) return false;
+
+    // Handle simple types quickly
+    if (typeof val1 !== 'object') {
+        return false; // Already failed strict equality
+    }
+
+    // Handle Arrays
+    if (Array.isArray(val1)) {
+        if (!Array.isArray(val2) || val1.length !== val2.length) return false;
+        for (let i = 0; i < val1.length; i++) {
+            if (!deepCompare(val1[i], val2[i])) return false;
+        }
+        return true;
+    }
+
+    // Handle Objects (plain objects)
+    const keys1 = Object.keys(val1);
+    const keys2 = Object.keys(val2);
+
+    if (keys1.length !== keys2.length) return false;
+
+    for (const key of keys1) {
+        // Check if key exists in both and values are deeply equal
+        if (!Object.prototype.hasOwnProperty.call(val2, key) || !deepCompare(val1[key], val2[key])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// Helper function to compare fields within container structures
+function compareContainerFields(fields1, fields2) {
+    // Ensure both are arrays of fields before proceeding
+    if (!Array.isArray(fields1) || !Array.isArray(fields2)) {
+        return { changed: [], added: [], removed: [], isDifferent: !deepCompare(fields1, fields2) };
+    }
+
+    const fieldsMap1 = new Map();
+    const fieldsMap2 = new Map();
+    const anonFields1 = [];
+    const anonFields2 = [];
+
+    // Populate maps/arrays for easier lookup
+    fields1.forEach((field, index) => {
+        if (field && field.name && !field.anon) { // Check field exists
+            fieldsMap1.set(field.name, field);
+        } else if (field) { // Handle anonymous/unnamed fields
+            anonFields1.push({ index, field });
+        }
+    });
+    fields2.forEach((field, index) => {
+         if (field && field.name && !field.anon) { // Check field exists
+            fieldsMap2.set(field.name, field);
+        } else if (field) { // Handle anonymous/unnamed fields
+             anonFields2.push({ index, field });
+        }
+    });
+
+    const changed = [];
+    // Fields in 2 but not in 1 are added
+    const added = [...fieldsMap2.keys()].filter(name => !fieldsMap1.has(name));
+    // Fields in 1 but not in 2 are removed
+    const removed = [...fieldsMap1.keys()].filter(name => !fieldsMap2.has(name));
+
+    // Check fields present in both for changes
+    for (const [name, field1] of fieldsMap1) {
+        if (fieldsMap2.has(name)) {
+            const field2 = fieldsMap2.get(name);
+            // Compare the 'type' definition using deepCompare for robustness
+            if (!deepCompare(field1.type, field2.type)) {
+                 changed.push(name);
+            }
+            // Optionally add more checks: e.g., change in 'anon' status for a named field?
+            // if (!!field1.anon !== !!field2.anon) { /* mark as changed? */ }
+        }
+    }
+
+    // Basic comparison for anonymous fields by index (less reliable but best effort)
+    let anonChanged = false;
+    const maxAnonLength = Math.max(anonFields1.length, anonFields2.length);
+    for (let i = 0; i < maxAnonLength; i++) {
+        const anon1 = anonFields1[i];
+        const anon2 = anonFields2[i];
+        const anonName = `(Anonymous Index ${i})`; // Consistent identifier
+
+        if (anon1 && anon2) { // Both exist at this index
+             if (!deepCompare(anon1.field.type, anon2.field.type)) {
+                 changed.push(anonName); // Mark anon changes by index
+                 anonChanged = true;
+            }
+        } else {
+            // Different number of anonymous fields implies change
+            anonChanged = true;
+             if (!anon1 && anon2) added.push(anonName);    // Exists in 2, not 1 -> added
+             if (anon1 && !anon2) removed.push(anonName); // Exists in 1, not 2 -> removed
+        }
+    }
+
+    // Overall difference detected?
+    const isDifferent = changed.length > 0 || added.length > 0 || removed.length > 0;
+
+    return { changed, added, removed, isDifferent };
+}
 
 /**
  * Retrieves the ID (hex string) and structure definition for a specific packet.
@@ -316,18 +430,19 @@ app.get('/api/packets', (req, res) => {
 
 app.get('/api/compare', (req, res) => {
     const { startVersion, endVersion, state, direction, packetName } = req.query;
-     console.log(`[/api/compare] Request: ${startVersion} -> ${endVersion}, ${state}/${direction}, packet: ${packetName}`); // Log request
+     console.log(`[/api/compare] Request: ${startVersion} -> ${endVersion}, ${state}/${direction}, packet: ${packetName}`);
 
+    // --- Parameter Validation ---
     if (!startVersion || !endVersion || !state || !direction || !packetName) {
          console.error('[/api/compare] Missing query parameters');
         return res.status(400).json({ error: 'Missing query parameters: startVersion, endVersion, state, direction, packetName' });
     }
 
+    // --- Version Sanity Check ---
     try {
-        // Version sanity check (use coerce for robustness)
         const svCoerced = semver.coerce(startVersion);
         const evCoerced = semver.coerce(endVersion);
-        if (!svCoerced || !evCoerced) {
+        if (!svCoerced || !evCoerced || !semver.valid(svCoerced) || !semver.valid(evCoerced)) {
              console.error(`[/api/compare] Invalid version format: start=${startVersion}, end=${endVersion}`);
              return res.status(400).json({ error: 'Invalid version format provided.' });
         }
@@ -335,8 +450,13 @@ app.get('/api/compare', (req, res) => {
              console.error(`[/api/compare] Start version ${startVersion} > end version ${endVersion}`);
              return res.status(400).json({ error: 'Start version cannot be greater than end version.' });
         }
+    } catch (e) {
+         console.error('[/api/compare] Error during version coercion/comparison:', e);
+         return res.status(400).json({ error: 'Error processing version format.' });
+    }
 
-        // Get the list of actual versions to check based on support
+    // --- Main Comparison Logic ---
+    try {
         const versionsToCompare = getSupportedVersions(startVersion, endVersion);
         console.log(`[/api/compare] Versions to compare after filtering: [${versionsToCompare.join(', ')}]`);
         if (versionsToCompare.length === 0) {
@@ -344,133 +464,125 @@ app.get('/api/compare', (req, res) => {
             return res.json({ results: [], message: 'No supported versions found in the specified range.' });
         }
 
-        let comparisonResults = [];
+        let preliminaryGroups = [];
         let currentGroup = null;
 
+        // --- Step 1: Grouping based on ID and Stringified Structure ---
         for (const version of versionsToCompare) {
-             console.log(`[/api/compare] Processing version: ${version}`);
             let mcDataForVersion = null;
             let info = { id: null, structure: null, error: null };
-            let protocolVersion;
+            let loadError = false;
 
             try {
-                mcDataForVersion = getMcData(version); // Use cached loader
+                mcDataForVersion = getMcData(version);
                 if (!mcDataForVersion) {
-                     console.warn(`[/api/compare] Failed to load mcData for ${version}, skipping comparison for this version.`);
+                     console.warn(`[/api/compare] Failed to load mcData for ${version}, skipping.`);
                      info.error = `Failed to load data for version ${version}.`;
-                     // Treat as if packet doesn't exist for grouping purposes below
+                     loadError = true;
                 } else {
                     info = getPacketInfo(mcDataForVersion, state, direction, packetName);
-                    console.log(`[/api/compare]   -> Result for ${version}: ID=${info.id}, Structure? ${!!info.structure}, Error? ${info.error || 'No'}`);
-                    protocolVersion = mcDataForVersion.version.version;
                 }
             } catch (loadErr) {
                 console.error(`[/api/compare] Error loading data or getting packet info for ${version}:`, loadErr);
                 info.error = `Error processing version ${version}: ${loadErr.message}`;
-                 // Treat as if packet doesn't exist for grouping purposes below
+                loadError = true;
             }
 
-
-            // Stringify for reliable comparison
-            // Use 'undefined' string marker if null to differentiate from JSON "null" string
             const currentIdStr = info.id !== null ? String(info.id) : 'undefined';
-            const currentStructureStr = info.structure !== null ? JSON.stringify(info.structure) : 'undefined';
-
-            // Packet exists if ID or structure is found (even if there was an error getting structure)
-            // OR if the *only* reason we failed was the data load error for this specific version
-            const packetMaybeExists = info.id !== null || info.structure !== null || (info.error && info.error.startsWith('Failed to load data'));
-
+            const currentStructure = info.structure; // Keep the object
+            const currentStructureStr = currentStructure !== null ? JSON.stringify(currentStructure) : 'undefined';
+            const packetMaybeExists = info.id !== null || currentStructure !== null || loadError; // Consider packet existing if data load failed
 
             if (!currentGroup) {
-                // Start a new group *only if* the packet seems to exist in this version
-                 if (packetMaybeExists && !info.error?.startsWith('Failed to load data')) { // Don't start group on a version load failure
-                    console.log(`[/api/compare]     Starting new group with ${version}`);
+                if (packetMaybeExists && !loadError) {
                     currentGroup = {
-                        startVersion: version,
-                        endVersion: version,
-                        startProtocolVersion: protocolVersion,
-                        endProtocolVersion: protocolVersion,
-                        id: info.id,
-                        structure: info.structure,
-                        idStr: currentIdStr,
-                        structureStr: currentStructureStr,
-                        error: info.error // Store potential errors *within* the packet definition
+                        startVersion: version, endVersion: version, id: info.id, structure: currentStructure,
+                        idStr: currentIdStr, structureStr: currentStructureStr, error: info.error
                     };
-                 } else {
-                     console.log(`[/api/compare]     Packet not found or data load failed for ${version}, not starting group.`);
-                 }
+                }
             } else {
-                // We are in a group. Does the current version match?
-                const matchesGroup = (currentGroup.idStr === currentIdStr && currentGroup.structureStr === currentStructureStr);
+                const idMatches = currentGroup.idStr === currentIdStr;
+                const structureMatchesStr = currentGroup.structureStr === currentStructureStr;
+                const matchesGroup = idMatches && structureMatchesStr;
 
-                if (packetMaybeExists && matchesGroup && !info.error?.startsWith('Failed to load data')) {
-                    // Packet exists and matches: Extend the current group
-                    console.log(`[/api/compare]     Extending group to ${version}`);
+                if (packetMaybeExists && matchesGroup && !loadError) {
                     currentGroup.endVersion = version;
-                    currentGroup.endProtocolVersion = protocolVersion;
-                    // Keep the first non-null *packet definition* error encountered in the group
-                    if (!currentGroup.error && info.error) {
-                        currentGroup.error = info.error;
-                    }
+                    if (!currentGroup.error && info.error) { currentGroup.error = info.error; }
                 } else {
-                    // Packet doesn't exist OR it exists but changed OR data failed to load: End previous group
-                     console.log(`[/api/compare]     Ending group ${currentGroup.startVersion}-${currentGroup.endVersion}. Reason: ${!packetMaybeExists ? 'Packet Not Found/Load Failed' : 'Definition Changed'}`);
-                     comparisonResults.push({...currentGroup}); // Push a copy
-
-                    // Start a new group if the packet exists in the *current* version and data loaded
-                     if (packetMaybeExists && !info.error?.startsWith('Failed to load data')) {
-                         console.log(`[/api/compare]     Starting new group with ${version} after change/gap.`);
-                        currentGroup = {
-                            startVersion: version,
-                            endVersion: version,
-                            startProtocolVersion: protocolVersion,
-                            endProtocolVersion: protocolVersion,
-                            id: info.id,
-                            structure: info.structure,
-                            idStr: currentIdStr,
-                            structureStr: currentStructureStr,
-                            error: info.error
+                    preliminaryGroups.push({ ...currentGroup }); // Store completed group
+                    if (packetMaybeExists && !loadError) {
+                        currentGroup = { // Start new group
+                            startVersion: version, endVersion: version, id: info.id, structure: currentStructure,
+                            idStr: currentIdStr, structureStr: currentStructureStr, error: info.error
                         };
-                     } else {
-                          console.log(`[/api/compare]     Not starting new group for ${version} after change/gap (Packet Not Found/Load Failed).`);
-                         currentGroup = null; // Reset group
-                     }
+                    } else {
+                        currentGroup = null; // Reset if packet not found/load error
+                    }
                 }
             }
         }
-
-        // Add the last group if it exists
         if (currentGroup) {
-            console.log(`[/api/compare] Adding final group ${currentGroup.startVersion}-${currentGroup.endVersion}`);
-            comparisonResults.push({...currentGroup});
+            preliminaryGroups.push({ ...currentGroup }); // Add the last group
         }
 
-        // Add difference markers by comparing adjacent groups
-        for(let i = 1; i < comparisonResults.length; i++) {
-            comparisonResults[i].diff = {};
-             // Compare the stringified versions used for grouping
-            if (comparisonResults[i].idStr !== comparisonResults[i-1].idStr) {
-                comparisonResults[i].diff.idChanged = true;
-            }
-             if (comparisonResults[i].structureStr !== comparisonResults[i-1].structureStr) {
-                comparisonResults[i].diff.structureChanged = true;
-            }
-            // Also mark if an error appeared/disappeared within the group
-            if (!!comparisonResults[i].error !== !!comparisonResults[i-1].error) {
-                 comparisonResults[i].diff.errorChanged = true;
-            } else if (comparisonResults[i].error && comparisonResults[i-1].error && comparisonResults[i].error !== comparisonResults[i-1].error) {
-                  comparisonResults[i].diff.errorChanged = true; // Different error messages
-            }
-        }
+        // --- Step 2: Post-processing - Add Protocol Versions and Detailed Diffs ---
+        const finalResults = [];
+        for (let i = 0; i < preliminaryGroups.length; i++) {
+            const group = preliminaryGroups[i];
+            const previousGroup = i > 0 ? preliminaryGroups[i-1] : null;
 
-         // Handle case where no packet was found in the entire range
-         if (comparisonResults.length === 0) {
+            // Add Protocol Versions
+            let startPVer = null, endPVer = null;
+            try {
+                const startMcData = getMcData(group.startVersion);
+                startPVer = startMcData?.version?.version ?? null;
+                if (group.startVersion === group.endVersion) { endPVer = startPVer; }
+                else { const endMcData = getMcData(group.endVersion); endPVer = endMcData?.version?.version ?? null; }
+            } catch (err) { console.error(`Error getting protocol version for group ${group.startVersion}-${group.endVersion}:`, err); }
+
+            // Calculate Diffs
+            const diff = {};
+            if (previousGroup) {
+                if (group.idStr !== previousGroup.idStr) diff.idChanged = true;
+                if (group.structureStr !== previousGroup.structureStr) {
+                    diff.structureChanged = true;
+                    // Perform detailed field comparison if applicable
+                    if (Array.isArray(group.structure) && group.structure[0] === 'container' &&
+                        Array.isArray(previousGroup.structure) && previousGroup.structure[0] === 'container')
+                    {
+                       const fieldComparison = compareContainerFields(previousGroup.structure[1], group.structure[1]);
+                        if (fieldComparison.isDifferent) {
+                            diff.fieldDiffs = {
+                                changed: fieldComparison.changed,
+                                added: fieldComparison.added,
+                                removed: fieldComparison.removed // Keep removed for potential future use
+                            };
+                        }
+                   } // else: structure changed but not container-to-container
+                }
+                // Compare error presence/content
+                const errorChanged = !!group.error !== !!previousGroup.error || (group.error && previousGroup.error && group.error !== previousGroup.error);
+                 if (errorChanged) diff.errorChanged = true;
+            }
+
+            finalResults.push({
+                ...group, // Spread original group data (id, structure object, start/end version etc.)
+                startProtocolVersion: startPVer,
+                endProtocolVersion: endPVer,
+                diff: Object.keys(diff).length > 0 ? diff : null // Add diff object only if there were changes
+            });
+        }
+        // --- End Post-processing ---
+
+
+        // Handle case where no packet was found
+        if (finalResults.length === 0) {
               console.log(`[/api/compare] Packet "${packetName}" not found in any version in the range.`);
              return res.json({ results: [], message: `Packet "${packetName}" was not found or data failed to load in any supported version within the range ${startVersion} - ${endVersion} for ${state}/${direction}.` });
          }
 
-        console.log(`[/api/compare] Comparison finished. Found ${comparisonResults.length} groups.`);
-        res.json({ results: comparisonResults });
+        console.log(`[/api/compare] Comparison finished. Found ${finalResults.length} groups.`);
+        res.json({ results: finalResults });
 
     } catch (err) {
         console.error('[/api/compare] Uncaught Comparison Error:', err);
