@@ -4,6 +4,8 @@ A simple web-based tool to compare Minecraft Java Edition protocol packet struct
 
 This tool allows you to select a range of Minecraft versions, a protocol state (Handshaking, Status, Login, Play), a packet direction (Clientbound or Serverbound), and a specific packet name. It then displays how the Packet ID and structure definition for that packet changed over the selected version range.
 
+![Showcase](https://imgur.com/a0p0ZZM")
+
 ## Features
 
 *   Compare packet structures between specified Minecraft versions.
