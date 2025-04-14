@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Protocol Diff</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>Minecraft Protocol Packet Diff Tool</h1>
+
+    <div class="controls">
+        <label for="startVersion">Start Version:</label>
+        <select id="startVersion"></select>
+
+        <label for="endVersion">End Version:</label>
+        <select id="endVersion"></select>
+
+        <label for="state">State:</label>
+        <select id="state">
+            <option value="handshaking">Handshaking</option>
+            <option value="status">Status</option>
+            <option value="login">Login</option>
+            <option value="play">Play</option>
+        </select>
+
+        <label for="direction">Direction:</label>
+        <select id="direction">
+            <option value="toClient">Server -> Client</option>
+            <option value="toServer">Client -> Server</option>
+        </select>
+
+        <label for="packetName">Packet Name:</label>
+        <select id="packetName">
+            <option value="">-- Select State/Direction First --</option>
+        </select>
+
+        <button id="compareBtn">Compare</button>
+    </div>
+
+    <div id="status"></div>
+    <div id="results">
+        <!-- Comparison tables will be inserted here -->
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

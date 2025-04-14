@@ -1,0 +1,17 @@
+{
+  "name": "protocolchanges",
+  "version": "1.0.0",
+  "description": "Track changes for individual packets across protocol versions",
+  "main": "server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "IconPippi",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.1.0",
+    "jsondiffpatch": "^0.7.3",
+    "minecraft-data": "^3.85.0",
+    "semver": "^7.7.1"
+  }
+}

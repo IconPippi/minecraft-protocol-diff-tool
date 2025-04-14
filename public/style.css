@@ -1,0 +1,207 @@
+/* style.css */
+
+body {
+    font-family: sans-serif;
+    line-height: 1.5;
+    margin: 20px;
+    background-color: #f4f7f6; /* Slightly off-white background */
+    color: #333;
+}
+
+h1 {
+    text-align: center;
+    color: #2c3e50;
+    margin-bottom: 30px;
+}
+
+.controls {
+    margin-bottom: 20px;
+    padding: 15px;
+    border: 1px solid #ccc;
+    background-color: #ffffff; /* White controls background */
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    border-radius: 5px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px; /* Spacing between control elements */
+    align-items: center;
+}
+
+.controls label {
+    font-weight: bold;
+    margin-right: 5px; /* Space after label */
+}
+
+select, button {
+    padding: 8px 12px; /* Slightly larger padding */
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background-color: #fff;
+    cursor: pointer;
+}
+
+button {
+    background-color: #3498db;
+    color: white;
+    border: none;
+    transition: background-color 0.2s ease;
+}
+
+button:hover:not(:disabled) {
+    background-color: #2980b9;
+}
+
+button:disabled {
+    background-color: #bdc3c7;
+    cursor: not-allowed;
+}
+
+select:disabled {
+    background-color: #ecf0f1;
+    cursor: not-allowed;
+}
+
+
+/* --- Status Messages --- */
+#status {
+    margin-bottom: 15px;
+    font-weight: bold;
+    min-height: 1.5em; /* Prevent layout shifts */
+    padding: 10px 15px; /* More padding */
+    border-radius: 4px;
+    border: 1px solid transparent; /* Base border */
+    text-align: center;
+}
+
+#status:empty { /* Hide if empty */
+    display: none;
+}
+
+#status.error {
+    color: #a94442;
+    background-color: #f2dede;
+    border-color: #ebccd1;
+}
+
+#status.info {
+    color: #31708f;
+    background-color: #d9edf7;
+    border-color: #bce8f1;
+}
+
+
+/* --- Results Area --- */
+#results {
+    margin-top: 20px;
+}
+
+.result-group {
+    border: 1px solid #ccc;
+    margin-bottom: 25px;
+    padding: 15px 20px; /* More padding */
+    background-color: #ffffff; /* White background for groups */
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    border-radius: 5px;
+    transition: border-color 0.3s ease, background-color 0.3s ease; /* Smooth transition */
+}
+
+.result-group h3 {
+    margin-top: 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eee;
+    color: #2c3e50;
+    font-size: 1.3em;
+}
+
+.result-group p { /* Style for the ID paragraph */
+    margin: 10px 0;
+    font-size: 1.1em;
+}
+
+/* --- Field Table Styling --- */
+.field-table {
+    border-collapse: collapse;
+    width: 100%;
+    margin-top: 15px; /* Spacing after ID paragraph */
+    border: 1px solid #e0e0e0; /* Lighter border for inner table */
+    border-radius: 3px; /* Slightly rounded table */
+    overflow: hidden; /* Ensure borders contain rounded corners */
+}
+
+.field-table th, .field-table td {
+    border: 1px solid #e0e0e0;
+    padding: 8px 12px; /* More padding */
+    text-align: left;
+    vertical-align: top;
+    font-size: 0.95em;
+}
+
+.field-table th {
+    background-color: #f8f8f8; /* Lighter header background */
+    font-weight: bold;
+    color: #555;
+}
+
+.field-table td:first-child { /* Field Name column */
+   width: 35%; /* Adjust width as needed */
+   font-family: monospace;
+   color: #005cc5; /* Make names stand out slightly */
+}
+.field-table td:last-child { /* Field Type column */
+   font-family: monospace;
+   color: #333;
+}
+
+
+/* --- Diff Highlighting --- */
+.diff-highlight-group {
+     border-color: #f0ad4e; /* Highlight border of the whole group */
+     background-color: #fffaf0; /* Very light yellow for the group background */
+}
+
+.diff-highlight { /* Inline highlight for ID etc. */
+    background-color: #fff3cd; /* Slightly stronger yellow */
+    font-weight: bold;
+    padding: 1px 4px; /* Add slight padding */
+    border-radius: 3px;
+    border: 1px dashed #ffeeba; /* Subtle dashed border */
+    color: #856404; /* Darker text for contrast */
+}
+
+/* Hide old table structure if not used (uncomment if needed) */
+/*
+.comparison-table {
+    display: none;
+}
+*/
+
+/* Raw JSON structure display (if you decide to add it back) */
+pre {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    margin: 10px 0 0 0; /* Add top margin */
+    font-family: monospace;
+    background-color: #fdfdfd;
+    padding: 10px;
+    border: 1px dashed #ccc;
+    max-height: 400px; /* Limit height */
+    overflow-y: auto;  /* Add scrollbar */
+    border-radius: 3px;
+    font-size: 0.9em;
+}
+
+
+/* --- Error Styling within Groups --- */
+.packet-error {
+    color: #a94442;
+    background-color: #f2dede;
+    border: 1px solid #ebccd1;
+    padding: 10px 15px;
+    margin-top: 15px;
+    border-radius: 4px;
+    font-size: 0.9em;
+}
+
+.packet-error strong {
+    margin-right: 5px;
+}
